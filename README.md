@@ -12,6 +12,7 @@ Deployed version can be found here: [dcl.re](https://dcl.re)
 |--------|------------|-----------------|
 | `POST` | `/`        | `{"url": "https://…", "expiry": "1d"}` → `200 {"short": "AbC123xY"}` |
 | `GET`  | `/<short>` | `200 {"url": "https://…"}` or `404` |
+| `GET`  | `/r/<short>` | `302` to the target, or `404`. One-time links always answer `404` here and are not used up, so that mail scanners can't consume them |
 | `GET`  | `/health`  | `200 OK` |
 
 `expiry` is optional: `1d`, `1w`, `1m`, `1y`, `unlimited` (default) or `1x`
