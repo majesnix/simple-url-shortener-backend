@@ -1,7 +1,7 @@
 import scala.sys.process.Process
 
 // Single source of truth for the release version (Docker tag, compose default).
-ThisBuild / version := "2.1.3"
+ThisBuild / version := "2.1.4"
 
 ThisBuild / scalaVersion := "2.13.18"
 
@@ -27,22 +27,22 @@ addCompilerPlugin("com.olegpy" %% "better-monadic-for" % "0.3.1")
 
 lazy val http4sVersion = "1.0.0-M46"
 // Needed for flyway migrations
-lazy val jdbcPostgresVersion = "42.7.11"
-lazy val circeVersion = "0.14.15"
-lazy val flywayVersion = "12.5.0"
+lazy val jdbcPostgresVersion = "42.7.15"
+lazy val circeVersion = "0.14.17"
+lazy val flywayVersion = "12.11.0"
 
 libraryDependencies ++= Seq(
   "org.http4s"                  %% "http4s-ember-server"        % http4sVersion,
   "org.http4s"                  %% "http4s-circe"               % http4sVersion,
   "org.http4s"                  %% "http4s-dsl"                 % http4sVersion,
-  "org.typelevel"               %% "cats-effect"                % "3.7.0",
+  "org.typelevel"               %% "cats-effect"                % "3.7.1",
   "io.circe"                    %% "circe-generic"              % circeVersion,
   "org.tpolecat"                %% "skunk-core"                 % "1.0.0",
   "org.postgresql"              % "postgresql"                  % jdbcPostgresVersion,
   "org.flywaydb"                % "flyway-core"                 % flywayVersion,
   "org.flywaydb"                % "flyway-database-postgresql"  % flywayVersion,
-  "com.typesafe"                % "config"                      % "1.4.7",
-  "ch.qos.logback"              % "logback-classic"             % "1.5.32" % Runtime,
+  "com.typesafe"                % "config"                      % "1.4.10",
+  "ch.qos.logback"              % "logback-classic"             % "1.5.38" % Runtime,
   "org.typelevel"               %% "log4cats-slf4j"             % "2.8.0",  // Direct Slf4j Support - Recommended
   "org.scalatest"               %% "scalatest"                  % "3.2.20"  % Test,
 )
