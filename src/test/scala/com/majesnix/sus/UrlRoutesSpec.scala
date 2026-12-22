@@ -286,4 +286,60 @@ class UrlRoutesSpec extends AnyFlatSpec with Matchers {
       exec(app, Request(Method.GET, Uri.unsafeFromString(s"/$short")))
     visitorResp.status shouldBe Status.Ok
   }
+
+  private def redirectOf(
+      url: String,
+      expiresAt: Option[OffsetDateTime] = None,
+      oneTime: Boolean = false,
+      method: Method = Method.GET
+  ): (HttpApp[IO], Response[IO]) = {
+    val repo = inMemoryRepo
+    repo.insertShortUrl("abc", url, expiresAt, oneTime).unsafeRunSync()
+    val app = UrlRoutes.routes(repo)
+    (app, exec(app, Request(method, uri"/r/abc")))
+  }
+
+  private def location(resp: Response[IO]): Option[String] =
+    resp.headers.get(ci"Location").map(_.head.value)
+
+  "GET /r/<short>" should "redirect to the stored URL unchanged" in {
+    val url = "https://example.com/a%2Fb/?q=a+b%20c&x=[1]#frag"
+    val (_, resp) = redirectOf(url)
+    resp.status shouldBe Status.Found
+    location(resp) shouldBe Some(url)
+    resp.headers.get(ci"Cache-Control").map(_.head.value) shouldBe
+      Some("no-store")
+  }
+
+  it should "answer HEAD like GET" in {
+    val (_, resp) = redirectOf("https://example.com", method = Method.HEAD)
+    resp.status shouldBe Status.Found
+    location(resp) shouldBe Some("https://example.com")
+  }
+
+  it should "return 404 for a one-time link without using it up" in {
+    val (app, resp) = redirectOf("https://example.com", oneTime = true)
+    resp.status shouldBe Status.NotFound
+    exec(app, Request(Method.GET, uri"/abc")).status shouldBe Status.Ok
+  }
+
+  it should "return 404 for expired and unknown links" in {
+    val (app, resp) = redirectOf(
+      "https://example.com",
+      expiresAt = Some(OffsetDateTime.now().minusMinutes(1))
+    )
+    resp.status shouldBe Status.NotFound
+    exec(app, Request(Method.GET, uri"/r/nope")).status shouldBe
+      Status.NotFound
+  }
+
+  it should "not redirect to targets that are unsafe in a Location header" in {
+    Seq(
+      "javascript:alert(1)",
+      "https://example.com/\r\nSet-Cookie: a=b",
+      "https://example.com/\u00fc"
+    ).foreach { url =>
+      redirectOf(url)._2.status shouldBe Status.NotFound
+    }
+  }
 }

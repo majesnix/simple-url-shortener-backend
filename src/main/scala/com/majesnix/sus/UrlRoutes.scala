@@ -1,8 +1,10 @@
 package com.majesnix.sus
 
+import cats.data.NonEmptyList
 import cats.effect.IO
 import com.majesnix.sus.NanoId.generateId
 import com.majesnix.sus.models.CreateUrlRequest
+import com.majesnix.sus.models.UrlDTO
 import com.majesnix.sus.models.UrlDTO.valid
 import com.majesnix.sus.models.ShortenResponse
 import com.majesnix.sus.persistance.UrlRepository
@@ -11,6 +13,7 @@ import io.circe.syntax._
 import org.http4s._
 import org.http4s.circe._
 import org.http4s.dsl.io._
+import org.http4s.headers.`Cache-Control`
 import org.typelevel.ci._
 
 import java.time.OffsetDateTime
@@ -28,6 +31,17 @@ object UrlRoutes {
     req.headers
       .get(ci"User-Agent")
       .exists(h => PreviewBotPattern.matches(h.head.value))
+
+  // Sent verbatim instead of through Uri, which could re-encode the target.
+  // Anything outside visible ASCII is not a legal header value, so such links
+  // are left to the web app.
+  private val RedirectTarget = "(?i)https?://[\\x21-\\x7e]+".r
+
+  private def redirectTo(url: String): Response[IO] =
+    Response[IO](Status.Found).putHeaders(
+      Header.Raw(ci"Location", url),
+      `Cache-Control`(NonEmptyList.of(CacheDirective.`no-store`))
+    )
 
   implicit val decoder: EntityDecoder[IO, CreateUrlRequest] =
     jsonOf[IO, CreateUrlRequest]
@@ -76,6 +90,17 @@ object UrlRoutes {
                   }
               }
           } yield response
+
+        // Used by the web server to redirect without loading the web app.
+        // One-time links are never claimed here: mail scanners follow plain
+        // redirects and would use the link up before the reader opens it. They
+        // answer 404 like unknown links, and the web app resolves them.
+        case (GET | HEAD) -> Root / "r" / short =>
+          dao.resolveShortUrl(short, claimOneTime = false).flatMap {
+            case Some(UrlDTO(url @ RedirectTarget())) =>
+              IO.pure(redirectTo(url))
+            case _ => NotFound()
+          }
 
         case req @ GET -> Root / short =>
           dao

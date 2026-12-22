@@ -1,7 +1,7 @@
 import scala.sys.process.Process
 
 // Single source of truth for the release version (Docker tag, compose default).
-ThisBuild / version := "2.1.4"
+ThisBuild / version := "2.2.0"
 
 ThisBuild / scalaVersion := "2.13.18"
 

@@ -144,4 +144,25 @@ class Tests extends AnyFlatSpec {
       shorten(ujson.Obj("url" -> ("https://foo.com/" + "a" * 20000)))
     assert(created.code == StatusCode.PayloadTooLarge)
   }
+
+  private def redirect(short: String) =
+    quickRequest
+      .get(uri"http://localhost:8080/r/$short")
+      .followRedirects(false)
+      .send()
+
+  it should "redirect a normal link on /r/<short>" in {
+    val created = shorten(ujson.Obj("url" -> "https://foo.com/redirect?a=b"))
+    val response = redirect(ujson.read(created.body)("short").str)
+    assert(response.code == StatusCode.Found)
+    assert(response.header("Location").contains("https://foo.com/redirect?a=b"))
+  }
+
+  it should "not redirect or use up a one-time link on /r/<short>" in {
+    val created =
+      shorten(ujson.Obj("url" -> "https://foo.com/once", "expiry" -> "1x"))
+    val short = ujson.read(created.body)("short").str
+    assert(redirect(short).code == StatusCode.NotFound)
+    assert(resolve(short).code == StatusCode.Ok)
+  }
 }
